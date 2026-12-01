@@ -1,82 +1,103 @@
 # EcoGuard
 
-City risk intelligence for São Paulo: environmental, health, and social public data at district grain where the source allows it, and an AI City Analyst that cites sources and dates. Screens 00–06 read the API. Scores, alerts, and several sources are still empty on purpose. Nothing here is deployed.
+Inteligência de risco urbano por distrito da cidade de São Paulo. O backend é Java 21 e Spring Boot 3, em arquitetura hexagonal. O frontend é Next.js. As telas leem a API. Nada aqui está publicado: o deploy na Railway fica documentado e não é executado por este repositório.
 
-## Layout
+A nota geral é `0,40 * ambiental + 0,35 * saúde + 0,25 * social`. Os pesos confirmados estão em `marts.risk_score_config`. O mapa usa os 96 distritos do GeoSampa (`geoportal:distrito_municipal`).
 
-| Path | What it is |
-| --- | --- |
-| [backend/](backend/README.md) | Java 21, Spring Boot 3, Gradle. API, collectors, analyst |
-| [frontend/](frontend/README.md) | Next.js. `/` is screen 00, What is EcoGuard |
-| [infra/](infra/README.md) | Local PostGIS image and compose. Railway is documented, not applied |
-| [security/](security/README.md) | STRIDE, ASVS L2 target, LLM risks, LGPD, scanners |
-| [docs/](docs/README.md) | Architecture, ADRs, catalog, runbooks, analytics taxonomy |
-| [db/](db/README.md) | SQL migrations, roles, agent views |
-| [design/](design/README.md) | Design originals, including the 2016 district fixture |
+## Como rodar localmente
 
-Start with [docs/onboarding.md](docs/onboarding.md). Conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Score
-
-Overall score = `0.40 * environmental + 0.35 * health + 0.25 * social`. Marco confirmed that split. The numbers live in `marts.risk_score_config` (`status = confirmed`) so they can change without a code edit. Indicator sub-weights are still a draft. See [docs/risk-methodology.md](docs/risk-methodology.md).
-
-## Districts
-
-The choropleth source is GeoSampa WFS `geoportal:distrito_municipal` (96 features, EPSG:31983, verified 2026-11-02). `design/src/distritos-sp.geojson` is the 2016 `codigourbano` extract used only to regenerate mockups.
-
-## What is not accessible yet
-
-Detail is in [docs/data-sources.md](docs/data-sources.md).
-
-| Source | Result of the check on 2026-11-02 |
-| --- | --- |
-| InfoDengue, Open-Meteo | Anonymous JSON works. Workers included |
-| GeoSampa districts | Anonymous WFS works. Collector `geosampa-districts` loads the 96 features. Migrations do not seed them |
-| INPE 10-minute CSV, IBGE SIDRA table 4709 | Anonymous access works. Not loaded |
-| INMET | Station list works. Hourly observations did not |
-| CETESB QUALAR | Login-gated. No public API |
-| CEMADEN | HTML download form. No anonymous API verified |
-| DataSUS SIH | DBC files. The file host timed out. Not a JSON API |
-
-Health series that work are municipal, not district. The methodology says so instead of painting a fake pattern.
-
-## Run locally
-
-Requirements: Java 21, Node 22, pnpm 10, Docker.
+Requisitos: Java 21, Node 22, pnpm 10 e Docker.
 
 ```bash
 cp .env.example .env
 pnpm install
 docker compose -f infra/docker-compose.yml up -d --build --wait
 ./backend/gradlew -p backend :api:bootRun
-./backend/gradlew -p backend :ingestion:bootRun --args='--ecoguard.job=infodengue'
-./backend/gradlew -p backend :ingestion:bootRun --args='--ecoguard.job=open-meteo'
-./backend/gradlew -p backend :ingestion:bootRun --args='--ecoguard.job=geosampa-districts'
+```
+
+Em outro terminal, a carga e o frontend:
+
+```bash
+./backend/gradlew -p backend :ingestion:bootRun --args='--ecoguard.job=backfill'
 pnpm --filter @ecoguard/web dev
 ```
 
-Flyway applies `db/migration` when the API or the ingestion process starts. The ingestion command runs one collector and then the process exits if that is all it was asked to do; leave `ECOGUARD_JOB` unset to keep the process up without a one-shot run.
-
-The database password in compose is for that local container only. More steps are in [docs/runbooks/local-development.md](docs/runbooks/local-development.md).
+O Flyway aplica `db/migration` quando a API sobe. O job `backfill` carrega distritos, dengue, tempo, focos do INPE, avisos públicos do INMET, censo e as notas, e depois o processo encerra. A senha do Postgres no compose vale só para esse container. Mais detalhes em [docs/runbooks/local-development.md](docs/runbooks/local-development.md).
 
 ```bash
 make lint
 make test
+scripts/smoke-health.sh http://localhost:8000 http://localhost:3000
 ```
 
-## Security
+Sem `OPENAI_API_KEY`, `POST /analyst/questions` responde 503 e a tela do analista entra em modo degradado: o modelo não é chamado. Com a chave, o modelo padrão é `gpt-6-luna` com `reasoning_effort=none`, o menor custo publicado para esse snapshot. O analista cita a fonte e a data que as ferramentas devolvem e não escreve SQL livre. Ele entra no banco como `ecoguard_agent`, com leitura só nas views `agent`.
 
-[SECURITY.md](SECURITY.md). Secrets stay in the environment. The agent role is read-only on `agent` views. CI runs gitleaks, semgrep, Trivy, CodeQL, and Dependabot is configured.
+## Fontes e licenças
 
-## Next milestones
+| Fonte | O que entra | Licença e limite |
+| --- | --- | --- |
+| GeoSampa | 96 distritos | Dado público da Prefeitura de São Paulo. Citar GeoSampa / SMUL. |
+| Open-Meteo | Previsão e qualidade do ar no ponto do distrito | Dados CC BY 4.0. Atribuir "Weather data by Open-Meteo.com" e "Air quality data by Open-Meteo.com". O tier gratuito é não comercial. |
+| INPE Queimadas | Focos diários no município, viram alerta por distrito | Produto gratuito. Citar INPE Programa Queimadas. Um foco não é perímetro de queimada. |
+| IBGE Censo 2022 | População e esgoto por distrito | Dado aberto. Citar IBGE. A renda não está nesta versão. |
+| COVISA | Dengue por distrito, boletim da Secretaria Municipal da Saúde | Citar a COVISA. Não há licença OSI no boletim. |
+| InfoDengue | Série municipal, não pinta o mapa sozinha | API pública de pesquisa. Citar InfoDengue (Fiocruz e parceiros). |
+| INMET | Avisos públicos que citam o município 3550308 | Dado meteorológico público federal. Citar INMET. Sem token. |
+| CEMADEN | Não entra | A PED exige token. O flag fica desligado. |
+| CETESB e DataSUS | Não entram | Sem API anônima estável. |
 
-1. Ingest INPE hotspots and IBGE census tracts joined to the GeoSampa districts. Resolve an INMET token before that worker.
-2. Decide whether CETESB and CEMADEN credentials will exist. Until then those indicators stay null.
-3. Confirm a live DataSUS DBC download, then a municipal respiratory series.
-4. Compute scores from `marts.risk_score_config` only. Sub-weights in the methodology are still a draft. Then color the choropleth by class, still with a shape and a table.
-5. Read API for scores, alerts, and freshness. The district and risk-config reads exist.
-6. Finish screens 00–06 against the v0.2 mockups and the UI audit when that package is in the repo. No observability page until it is designed.
-7. Langfuse and the remaining agent traces. The analyst endpoint exists and returns 503 without `OPENAI_API_KEY`.
-8. Self-hosted PostHog. The web tracker already refuses personal data and stays off until both public env vars are set.
-9. Replace the in-process rate limit when the API runs as more than one process. Replace `'unsafe-inline'` in the web CSP with nonces.
-11. Deploy only when asked.
+Cada número na interface mostra a fonte e a data em "atualizado em". A nota usa a data do cálculo. A área do distrito usa a data do GeoSampa.
+
+### INMET
+
+O INMET respondeu oficialmente que não há token de API dedicado para este projeto. O dado é público em https://portal.inmet.gov.br/ (Serviços > Dados Meteorológicos). O histórico passa pelo BDMEP (https://bdmep.inmet.gov.br/), com pedido manual confirmado por e-mail. Cooperação formal só por ACT.
+
+O que o código usa é o feed público de avisos, sem token: `https://apiprevmet3.inmet.gov.br/avisos/ativos`. Conferido em 2026-12-01 (HTTP 200, JSON). Se a chamada falhar, a carga diária segue e a tela de alertas marca o INMET como indisponível. Observação horária de estação não é ingerida.
+
+### CEMADEN
+
+A Plataforma de Entrega de Dados (`https://sws.cemaden.gov.br`) exige o cabeçalho `token`. Sem ele a API responde que o token não pode ser vazio. Não há feed público estável de alertas. `ECOGUARD_CEMADEN_ALERTS_ENABLED` fica `false`. A tela mostra a fonte como indisponível e não inventa alerta hidrológico.
+
+O catálogo completo está em [docs/data-sources.md](docs/data-sources.md).
+
+## Alertas
+
+`GET /alerts` junta, numa tela só:
+
+- INMET: aviso, severidade e vigência, quando o município de São Paulo está no aviso
+- INPE: contagem de focos dos últimos 7 dias por distrito, com a data do arquivo
+- CEMADEN: status indisponível enquanto o flag estiver desligado
+
+O detalhe do distrito exporta CSV com valor, fonte e data.
+
+## Deploy na Railway
+
+Não rode `railway up` daqui. Crie o projeto e os quatro serviços no painel, a partir deste repositório. A tabela completa de variáveis está em [infra/railway/DEPLOY.md](infra/railway/DEPLOY.md). A ordem é esta:
+
+1. Serviço `postgres`, config `infra/railway/postgres/railway.json`, imagem `infra/postgres/Dockerfile`. Não use o Postgres gerenciado da Railway: ele não tem PostGIS e pgvector na versão desta migração. Volume em `/var/lib/postgresql`. Sem domínio público. Variáveis `POSTGRES_USER=ecoguard`, `POSTGRES_PASSWORD` gerada no painel, `POSTGRES_DB=ecoguard`.
+2. Serviço `api`, config `infra/railway/api/railway.json`. `ECOGUARD_JDBC_URL` aponta para `${{postgres.RAILWAY_PRIVATE_DOMAIN}}:5432`. `ECOGUARD_WEB_ORIGIN` é o domínio público do frontend. O Flyway sobe com a API. Espere `GET /health` com `"status":"ok"`.
+3. No Postgres, antes de ligar o analista:
+
+```sql
+ALTER ROLE ecoguard_agent WITH LOGIN PASSWORD 'o-mesmo-valor-de-ECOGUARD_AGENT_DB_PASSWORD';
+```
+
+Defina na API `ECOGUARD_AGENT_DB_USER=ecoguard_agent`, `ECOGUARD_AGENT_DB_PASSWORD` e `ECOGUARD_AGENT_JDBC_URL` igual à URL da API. Deixe `OPENAI_API_KEY` vazio até essa senha existir. Vazio mantém o analista em 503.
+4. Serviço `ingestion`, config `infra/railway/ingestion/railway.json`. Sem domínio público. Cron `0 9 * * *`. `SPRING_FLYWAY_ENABLED=false`. `ECOGUARD_CEMADEN_ALERTS_ENABLED=false`. Não defina `ECOGUARD_SCHEDULE_CRON`. Rode o cron uma vez à mão (Run now) e confira que o processo termina com saída 0.
+5. Serviço `frontend`, config `infra/railway/frontend/railway.json`. Defina `NEXT_PUBLIC_API_BASE_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}` antes do primeiro build. O healthcheck é `GET /health`.
+6. Conferência, sem criar recurso nenhum:
+
+```bash
+scripts/smoke-health.sh "https://SEU_DOMINIO_DA_API" "https://SEU_DOMINIO_DO_FRONTEND"
+```
+
+`/alerts` deve listar INMET, INPE e CEMADEN, este último indisponível.
+
+## O que fica de fora
+
+- Observação de estação do INMET e BDMEP
+- CEMADEN, até existir token e um cliente de verdade
+- CETESB QUALAR e DataSUS SIH
+- Contas de usuário, alerta por e-mail e previsão por modelo treinado
+
+Segredos ficam no ambiente. Não há segredo neste repositório. [SECURITY.md](SECURITY.md).

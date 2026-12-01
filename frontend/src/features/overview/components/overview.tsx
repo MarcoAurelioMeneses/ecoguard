@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { Freshness } from "@/components/ui/freshness";
 import { RiskMark } from "@/components/ui/risk-mark";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { DistrictTable } from "@/features/district/components/district-table";
 import { useDistricts } from "@/features/district/hooks/use-districts";
+import { scoreSources } from "@/features/district/model/score-sources";
+import type { DistrictScore } from "@/features/district/model/district";
 import { ScoreChart } from "./score-chart";
+import { useCityScores } from "../hooks/use-city-scores";
 
 function formatScore(value: number | null | undefined): string {
   return value == null ? "—" : value.toFixed(0);
@@ -16,16 +20,50 @@ function percent(value: number | null | undefined): number | null {
   return value == null ? null : value * 100;
 }
 
+function Kpi({
+  title,
+  value,
+  level,
+  source,
+  updatedAt,
+  note,
+}: {
+  title: string;
+  value: string;
+  level: DistrictScore["overallClass"];
+  source: string;
+  updatedAt: string | null;
+  note: string;
+}) {
+  return (
+    <article className="kpi">
+      <h3>{title}</h3>
+      <p className="num kpi-value">{value}</p>
+      <RiskMark level={level} />
+      <p className="meta">{note}</p>
+      {updatedAt ? (
+        <Freshness source={source} updatedAt={updatedAt} />
+      ) : (
+        <p className="meta">Sem nota publicada.</p>
+      )}
+    </article>
+  );
+}
+
 export function Overview() {
   const { state, reload } = useDistricts();
+  const city = useCityScores();
   const [table, setTable] = useState(false);
+  const latest = city.status === "ready" ? city.data.latest : null;
+  const scoreDate = latest?.scoreDate ?? null;
 
   return (
     <section className="stack">
       <div className="toolbar">
-        <h2>Indicadores de {state.status === "ready" ? (state.data[0]?.name ?? "a cidade") : "a cidade"}</h2>
+        <h2>Indicadores da cidade</h2>
         <ViewToggle table={table} onChange={setTable} />
       </div>
+      {city.status === "error" ? <ErrorState message={city.message} /> : null}
       {state.status === "loading" ? <LoadingState label="Carregando distritos…" /> : null}
       {state.status === "error" ? <ErrorState message={state.message} onRetry={reload} /> : null}
       {state.status === "empty" ? (
@@ -37,43 +75,47 @@ export function Overview() {
       {state.status === "ready" ? (
         <>
           <div className="kpi-row">
-            <article className="kpi">
-              <h3>Geral</h3>
-              <p className="num kpi-value">{formatScore(state.data[0]?.score?.overall)}</p>
-              <RiskMark level={state.data[0]?.score?.overallClass ?? "nodata"} />
-              <p className="meta">Publicada quando cada pilar chega a 50% de cobertura</p>
-            </article>
-            <article className="kpi">
-              <h3>Ambiental</h3>
-              <p className="num kpi-value">{formatScore(state.data[0]?.score?.environmental)}</p>
-              <RiskMark level={state.data[0]?.score?.environmentalClass ?? "nodata"} />
-              <p className="meta">
-                Cobertura {formatScore(percent(state.data[0]?.score?.environmentalCoverage))}%
-              </p>
-            </article>
-            <article className="kpi">
-              <h3>Saúde</h3>
-              <p className="num kpi-value">{formatScore(state.data[0]?.score?.health)}</p>
-              <RiskMark level={state.data[0]?.score?.healthClass ?? "nodata"} />
-              <p className="meta">
-                Cobertura {formatScore(percent(state.data[0]?.score?.healthCoverage))}%. Dengue municipal.
-                Internações respiratórias não têm API anônima.
-              </p>
-            </article>
-            <article className="kpi">
-              <h3>Social</h3>
-              <p className="num kpi-value">{formatScore(state.data[0]?.score?.social)}</p>
-              <RiskMark level={state.data[0]?.score?.socialClass ?? "nodata"} />
-              <p className="meta">
-                Cobertura {formatScore(percent(state.data[0]?.score?.socialCoverage))}%. Densidade e rede de
-                esgoto. A renda do censo não está nesta versão.
-              </p>
-            </article>
+            <Kpi
+              title="Geral"
+              value={formatScore(latest?.overall)}
+              level={latest?.overallClass ?? "nodata"}
+              source={scoreSources.overall}
+              updatedAt={scoreDate}
+              note="Média dos distritos. Publicada quando cada pilar chega a 50% de cobertura."
+            />
+            <Kpi
+              title="Ambiental"
+              value={formatScore(latest?.environmental)}
+              level={latest?.environmentalClass ?? "nodata"}
+              source={scoreSources.environmental}
+              updatedAt={scoreDate}
+              note={`Cobertura ${formatScore(percent(latest?.environmentalCoverage))}%`}
+            />
+            <Kpi
+              title="Saúde"
+              value={formatScore(latest?.health)}
+              level={latest?.healthClass ?? "nodata"}
+              source={scoreSources.health}
+              updatedAt={scoreDate}
+              note={`Cobertura ${formatScore(percent(latest?.healthCoverage))}%. Dengue municipal.`}
+            />
+            <Kpi
+              title="Social"
+              value={formatScore(latest?.social)}
+              level={latest?.socialClass ?? "nodata"}
+              source={scoreSources.social}
+              updatedAt={scoreDate}
+              note={`Cobertura ${formatScore(percent(latest?.socialCoverage))}%. Densidade e rede de esgoto.`}
+            />
           </div>
           {table ? (
             <DistrictTable districts={state.data} />
           ) : (
-            <ScoreChart districtCount={state.data.length} />
+            <ScoreChart
+              districtCount={state.data.length}
+              updatedAt={scoreDate}
+              days={city.status === "ready" ? city.data.series.length : 0}
+            />
           )}
         </>
       ) : null}

@@ -13,6 +13,15 @@ export function AnalystChat() {
         As respostas podem conter erros. Confira a fonte citada e a data antes de confiar em um número.
       </p>
       {chat.status === "loading" ? <p role="status">Consultando o analista…</p> : null}
+      {chat.status === "degraded" ? (
+        <article className="state">
+          <p className="state-title">Modo degradado</p>
+          <p>
+            Sem OPENAI_API_KEY o modelo não é chamado e nenhum crédito da OpenAI é gasto. As notas, as fontes
+            e as datas continuam nas outras telas. Nenhuma resposta é inventada.
+          </p>
+        </article>
+      ) : null}
       {chat.status === "error" ? <ErrorState message={chat.error} /> : null}
       {chat.answer ? (
         <article className="answer">

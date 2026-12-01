@@ -1,13 +1,27 @@
 "use client";
 
+import { Freshness } from "@/components/ui/freshness";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { useRiskConfig } from "../hooks/use-risk-config";
 
 const catalog = [
-  ["COVISA", "Dengue cumulativa por distrito, seção 4. use with source citation; licence not verified."],
-  ["Open-Meteo", "Previsão de referência da cidade. Não é uma grade por distrito."],
+  ["COVISA", "Dengue cumulativa por distrito, boletim da Secretaria Municipal da Saúde. Citar a fonte."],
+  [
+    "Open-Meteo",
+    "Previsão e qualidade do ar no ponto de cada distrito. CC BY 4.0. O tier gratuito é não comercial.",
+  ],
+  [
+    "INPE",
+    "Focos diários no município, agregados por distrito. Entram no feed de alertas. Citar o Programa Queimadas.",
+  ],
+  ["IBGE", "Censo 2022 por distrito: população e esgoto. A renda não está nesta versão."],
   ["GeoSampa", "96 distritos municipais, WFS geoportal:distrito_municipal."],
-  ["INMET, CETESB, CEMADEN, DataSUS, INPE, IBGE", "Catalogadas. Não carregadas nesta versão."],
+  [
+    "INMET",
+    "Avisos públicos sem token. Observação de estação não entra: não há token e o BDMEP é pedido manual.",
+  ],
+  ["CEMADEN", "Desligado. A PED exige token. ECOGUARD_CEMADEN_ALERTS_ENABLED=false."],
+  ["CETESB e DataSUS", "Sem API anônima estável. Não alimentam a nota."],
 ];
 
 export function Sources() {
@@ -18,16 +32,18 @@ export function Sources() {
       {config.status === "loading" ? <LoadingState label="Carregando os pesos da nota…" /> : null}
       {config.status === "error" ? <ErrorState message={config.message} /> : null}
       {config.status === "ready" ? (
-        <p className="formula">
-          Geral = {config.data.environmental} ambiental + {config.data.health} saúde + {config.data.social}{" "}
-          social ({config.data.status})
-        </p>
+        <>
+          <p className="formula">
+            Geral = {config.data.environmental} ambiental + {config.data.health} saúde + {config.data.social}{" "}
+            social ({config.data.status})
+          </p>
+          <Freshness source="marts.risk_score_config" updatedAt={config.data.updatedAt} />
+        </>
       ) : null}
       <h2>Atribuição</h2>
       <p>
         Weather data by Open-Meteo.com. Air quality data by Open-Meteo.com. Licença CC BY 4.0. Focos de
-        queimada: INPE Programa Queimadas, fora dos indicadores. Censo: IBGE. Dengue: COVISA. use with source
-        citation; licence not verified.
+        queimada: INPE Programa Queimadas. Censo: IBGE. Dengue: COVISA, citar a Secretaria Municipal da Saúde.
       </p>
       <table className="data-table">
         <caption className="sr-only">Fontes de dados</caption>

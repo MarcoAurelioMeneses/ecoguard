@@ -29,6 +29,9 @@ public final class Ports {
 
     int upsertCensus(List<Records.CensusDistrict> rows);
 
+    /** Replaces every stored row for this source. An empty list clears it. */
+    int replacePublicAlerts(String source, List<Records.PublicAlert> alerts);
+
     /** Normalized district name to GeoSampa code. Used to attach census rows. */
     Map<String, String> districtCodesByNormalizedName();
 

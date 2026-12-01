@@ -28,7 +28,7 @@ function toGeometry(value: DistrictFeatureWire["geometry"]): GeoJSON.Geometry {
   return { type: "Polygon", coordinates: [] };
 }
 
-function toScore(score: ScoreWire | null | undefined): DistrictScore | null {
+export function toScore(score: ScoreWire | null | undefined): DistrictScore | null {
   if (!score?.scoreDate) {
     return null;
   }

@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Freshness } from "@/components/ui/freshness";
 import { RiskMark } from "@/components/ui/risk-mark";
 import type { District } from "../model/district";
+import { scoreSources } from "../model/score-sources";
 
 export function DistrictTable({ districts }: { districts: District[] }) {
   if (districts.length === 0) {
@@ -24,10 +26,18 @@ export function DistrictTable({ districts }: { districts: District[] }) {
               <Link href={`/districts/${district.code}`}>{district.name}</Link>
             </td>
             <td className="num">{district.code}</td>
-            <td className="num">{district.areaKm2 ?? "—"}</td>
+            <td className="num">
+              {district.areaKm2 ?? "—"}
+              <Freshness source={district.source} updatedAt={district.sourceUpdatedAt} />
+            </td>
             <td>
               <RiskMark level={district.score?.overallClass ?? "nodata"} />{" "}
               <span className="num">{district.score?.overall?.toFixed(1) ?? "—"}</span>
+              {district.score ? (
+                <Freshness source={scoreSources.overall} updatedAt={district.score.scoreDate} />
+              ) : (
+                <p className="freshness">Sem nota publicada.</p>
+              )}
             </td>
           </tr>
         ))}

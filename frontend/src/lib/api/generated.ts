@@ -166,6 +166,8 @@ export interface components {
             health: number;
             social: number;
             status: string;
+            /** Format: date-time */
+            updatedAt?: string;
         };
     };
     responses: never;

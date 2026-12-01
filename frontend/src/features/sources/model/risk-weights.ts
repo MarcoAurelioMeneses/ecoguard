@@ -3,4 +3,5 @@ export type RiskWeights = {
   health: number;
   social: number;
   status: string;
+  updatedAt: string | null;
 };

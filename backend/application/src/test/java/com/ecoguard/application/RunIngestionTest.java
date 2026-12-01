@@ -61,6 +61,7 @@ class RunIngestionTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
                 List.of());
           }
         };
@@ -113,6 +114,12 @@ class RunIngestionTest {
     public int upsertCensus(
         java.util.List<com.ecoguard.domain.ingestion.Records.CensusDistrict> rows) {
       return rows.size();
+    }
+
+    @Override
+    public int replacePublicAlerts(
+        String source, java.util.List<com.ecoguard.domain.ingestion.Records.PublicAlert> alerts) {
+      return alerts.size();
     }
 
     @Override

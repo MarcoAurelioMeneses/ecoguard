@@ -35,4 +35,14 @@ describe("AnalystChat", () => {
     expect(screen.getByRole("button", { name: "Útil" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Não útil" })).toBeInTheDocument();
   });
+
+  it("shows degraded mode when the model is off", async () => {
+    vi.mocked(askAnalyst).mockRejectedValue(new Error("o analista respondeu 503"));
+    const user = userEvent.setup();
+    render(<AnalystChat />);
+    await user.type(screen.getByLabelText("Pergunta"), "Chuva na Sé");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(await screen.findByText("Modo degradado")).toBeInTheDocument();
+    expect(screen.getByText(/OPENAI_API_KEY/)).toBeInTheDocument();
+  });
 });

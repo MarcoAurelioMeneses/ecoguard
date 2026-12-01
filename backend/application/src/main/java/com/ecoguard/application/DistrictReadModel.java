@@ -59,5 +59,9 @@ public interface DistrictReadModel {
   record CityScores(ScoreSnapshot latest, List<SeriesPoint> series) {}
 
   record RiskConfigView(
-      BigDecimal environmental, BigDecimal health, BigDecimal social, String status) {}
+      BigDecimal environmental,
+      BigDecimal health,
+      BigDecimal social,
+      String status,
+      Instant updatedAt) {}
 }

@@ -40,7 +40,8 @@ public class IbgeCensusCollector implements SourcePort {
         List.of(),
         List.of(),
         List.of(),
-        List.copyOf(rows.values()));
+        List.copyOf(rows.values()),
+        List.of());
   }
 
   private void read(

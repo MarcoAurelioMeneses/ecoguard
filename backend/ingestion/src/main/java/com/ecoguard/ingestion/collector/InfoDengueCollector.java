@@ -72,6 +72,7 @@ public class InfoDengueCollector implements SourcePort {
         List.of(),
         List.of(),
         List.of(),
+        List.of(),
         List.of());
   }
 

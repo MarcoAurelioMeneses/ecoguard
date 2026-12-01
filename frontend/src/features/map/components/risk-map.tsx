@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Freshness } from "@/components/ui/freshness";
 import { ViewToggle } from "@/components/ui/view-toggle";
+import { scoreSources } from "@/features/district/model/score-sources";
 import { DistrictTable } from "@/features/district/components/district-table";
 import type { District } from "@/features/district/model/district";
 import { events, track } from "@/lib/analytics/tracker";
@@ -20,6 +22,12 @@ export function RiskMap({ districts }: { districts: District[] }) {
   const [table, setTable] = useState(false);
   const [layer, setLayer] = useState<(typeof layers)[number]["id"]>("overall");
   const host = useRef<HTMLDivElement>(null);
+  const scored = districts.some((district) => district.score?.overall != null);
+  const updatedAt = districts
+    .map((district) => district.score?.scoreDate)
+    .filter((date): date is string => Boolean(date))
+    .sort()
+    .at(-1);
 
   useEffect(() => {
     if (table || !host.current) {
@@ -64,10 +72,11 @@ export function RiskMap({ districts }: { districts: District[] }) {
         <ViewToggle table={table} graphicLabel="Mapa" onChange={setTable} />
       </div>
       <p className="meta">
-        {districts.some((district) => district.score?.overall != null)
+        {scored
           ? "A cor é a classe geral. Cada pilar é publicado a partir de 50% de cobertura, com os pesos dos indicadores presentes renormalizados. A cobertura que falta fica na nota do distrito."
           : "As notas ainda não foram calculadas. Cada distrito aparece como sem dado, com contorno tracejado para o estado não depender só da cor."}
       </p>
+      {scored ? <Freshness source={scoreSources.overall} updatedAt={updatedAt ?? null} /> : null}
       {table ? (
         <DistrictTable districts={districts} />
       ) : (
@@ -76,7 +85,7 @@ export function RiskMap({ districts }: { districts: District[] }) {
             ref={host}
             className="map-canvas"
             role="application"
-            aria-label="Distritos de São Paulo, sem nota"
+            aria-label={scored ? "Distritos de São Paulo por nota" : "Distritos de São Paulo, sem nota"}
           />
           <p className="map-legend">
             <Link href="/sources">Como as notas serão calculadas</Link>

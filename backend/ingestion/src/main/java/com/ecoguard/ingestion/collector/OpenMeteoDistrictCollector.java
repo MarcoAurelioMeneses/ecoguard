@@ -83,6 +83,7 @@ public class OpenMeteoDistrictCollector implements SourcePort {
         List.of(),
         List.copyOf(rows.values()),
         List.of(),
+        List.of(),
         List.of());
   }
 

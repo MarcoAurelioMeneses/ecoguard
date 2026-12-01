@@ -56,16 +56,27 @@ Flyway runs on startup because `spring.flyway.enabled` stays at its default, `tr
 | `ECOGUARD_DB_PASSWORD` | `${{postgres.POSTGRES_PASSWORD}}` | Yes |
 | `ECOGUARD_ENVIRONMENT` | `production` | No |
 | `ECOGUARD_WEB_ORIGIN` | `https://${{frontend.RAILWAY_PUBLIC_DOMAIN}}` | No |
-| `OPENAI_API_KEY` | empty until the analyst should answer; empty returns 503 for that route | Yes |
+| `OPENAI_API_KEY` | empty until the analyst should answer; empty returns 503 and the UI shows degraded mode | Yes |
+| `ECOGUARD_AGENT_DB_USER` | `ecoguard_agent` | No |
+| `ECOGUARD_AGENT_DB_PASSWORD` | a password you set on the role (see below). Not the Postgres superuser password | Yes |
+| `ECOGUARD_AGENT_JDBC_URL` | same JDBC URL as `ECOGUARD_JDBC_URL` | No |
 | `ECOGUARD_OPEN_METEO_API_KEY` | empty on the free non-commercial tier | Yes |
 | `OTEL_EXPORT_ENABLED` | `false` unless a collector is configured | No |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | collector URL, only when export is enabled | No |
 
 Railway sets `PORT`. The API binds to it. The healthcheck is `GET /health` and allows 180 seconds for the JVM and Flyway.
 
+Flyway creates the login `ecoguard_agent` with no password. Before you set `OPENAI_API_KEY`, connect to Postgres and run:
+
+```sql
+ALTER ROLE ecoguard_agent WITH LOGIN PASSWORD 'the-same-value-as-ECOGUARD_AGENT_DB_PASSWORD';
+```
+
+Until that password matches `ECOGUARD_AGENT_DB_PASSWORD`, leave `OPENAI_API_KEY` empty. The rest of the API still serves districts, scores and alerts. The analyst route stays on 503.
+
 ### `ingestion`
 
-Cron is Railway's `0 9 * * *` (09:00 UTC, 06:00 in `America/Sao_Paulo`). The process runs `backfill` (GeoSampa districts, InfoDengue, district weather and air quality, INPE fires, IBGE census, then scores) and must exit. Leave `ECOGUARD_SCHEDULE_CRON` unset. Setting it starts a second, in-process scheduler and the JVM will not exit, so the next Railway run is skipped.
+Cron is Railway's `0 9 * * *` (09:00 UTC, 06:00 in `America/Sao_Paulo`). The process runs `backfill` (GeoSampa districts, InfoDengue, district weather and air quality, INPE fires, public INMET warnings, IBGE census, then scores) and must exit. CEMADEN stays out while `ECOGUARD_CEMADEN_ALERTS_ENABLED` is false. A failed INMET pull is logged and does not stop the score. Leave `ECOGUARD_SCHEDULE_CRON` unset. Setting it starts a second, in-process scheduler and the JVM will not exit, so the next Railway run is skipped.
 
 There is no HTTP healthcheck. A zero exit is the healthy run. `ON_FAILURE` retries a non-zero exit up to 3 times.
 
@@ -77,6 +88,8 @@ There is no HTTP healthcheck. A zero exit is the healthy run. `ON_FAILURE` retri
 | `SPRING_FLYWAY_ENABLED` | `false` | No |
 | `ECOGUARD_BACKFILL_DAYS` | `30` (maximum 92) | No |
 | `ECOGUARD_OPEN_METEO_API_KEY` | empty on the free tier | Yes |
+| `ECOGUARD_CEMADEN_ALERTS_ENABLED` | `false` | No |
+| `ECOGUARD_INMET_ALERTS_URL` | leave unset. The default is the public warnings JSON, no token | No |
 
 Do not give this service a public domain.
 
@@ -96,6 +109,13 @@ Set the public API URL before the first build, then rebuild after any change to 
 2. Deploy `api`. Wait until `GET /health` on its public URL returns `"status": "ok"`. That deploy created the schema.
 3. Deploy `ingestion`. Trigger the cron once from the service (Run now) so the map has rows before 09:00 UTC. Confirm the logs end with the score upsert and the process exits 0.
 4. Deploy `frontend`. Open the public site, then the map.
+5. Smoke check, from any machine that can reach the public URLs:
+
+```bash
+scripts/smoke-health.sh "https://${API_HOST}" "https://${WEB_HOST}"
+```
+
+`GET /health` on the API must return `"status":"ok"`. `GET /alerts` must list INMET, INPE and CEMADEN. CEMADEN stays `unavailable` until a token exists. The frontend `GET /health` must answer. Do not treat a green smoke check as a reason to turn CEMADEN on.
 
 Changing `db/migration` redeploys the API through its watch pattern. Ingestion picks up the new schema on its next run. It does not migrate.
 

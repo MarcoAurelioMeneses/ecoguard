@@ -9,7 +9,7 @@ import { lengthBucket } from "../model/question";
 export function useAnalystChat() {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<string | null>(null);
-  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "error" | "degraded">("idle");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
 
@@ -27,8 +27,14 @@ export function useAnalystChat() {
       setAnswer(result.answer);
       setStatus("idle");
     } catch (cause) {
+      const message = messageFrom(cause, "O analista não conseguiu responder");
+      if (message.includes("503")) {
+        setAnswer(null);
+        setStatus("degraded");
+        return;
+      }
       setStatus("error");
-      setError(messageFrom(cause, "O analista não conseguiu responder"));
+      setError(message);
     }
   }
 

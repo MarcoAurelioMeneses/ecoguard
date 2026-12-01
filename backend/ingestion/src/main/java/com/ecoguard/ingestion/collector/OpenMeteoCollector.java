@@ -60,6 +60,7 @@ public class OpenMeteoCollector implements SourcePort {
         List.of(),
         List.of(),
         List.of(),
+        List.of(),
         List.of());
   }
 

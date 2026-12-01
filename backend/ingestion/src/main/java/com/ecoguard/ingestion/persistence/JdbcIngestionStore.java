@@ -329,6 +329,34 @@ public class JdbcIngestionStore implements IngestionStore {
   }
 
   @Override
+  public int replacePublicAlerts(String source, List<Records.PublicAlert> alerts) {
+    jdbc.sql("DELETE FROM staging.public_alerts WHERE source = :source")
+        .param("source", source)
+        .update();
+    int written = 0;
+    for (var row : alerts) {
+      written +=
+          jdbc.sql(
+                  """
+                  INSERT INTO staging.public_alerts (
+                    source, external_id, severity, title, detail, observed_at, ends_at, extracted_at)
+                  VALUES (
+                    :source, :id, :severity, :title, :detail, :observed, :ends, :extracted)
+                  """)
+              .param("source", row.source())
+              .param("id", row.externalId())
+              .param("severity", row.severity())
+              .param("title", row.title())
+              .param("detail", row.detail())
+              .param("observed", timestamp(row.observedAt()))
+              .param("ends", timestamp(row.endsAt()))
+              .param("extracted", timestamp(row.extractedAt()))
+              .update();
+    }
+    return written;
+  }
+
+  @Override
   public Map<String, String> districtCodesByNormalizedName() {
     Map<String, String> codes = new java.util.HashMap<>();
     jdbc.sql("SELECT district_code, name FROM marts.districts")

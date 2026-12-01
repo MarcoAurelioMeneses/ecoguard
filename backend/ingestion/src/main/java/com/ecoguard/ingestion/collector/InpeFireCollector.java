@@ -56,6 +56,7 @@ public class InpeFireCollector implements SourcePort {
         List.of(),
         List.of(),
         List.copyOf(days),
+        List.of(),
         List.of());
   }
 }

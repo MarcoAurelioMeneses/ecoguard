@@ -10,10 +10,10 @@ Mockup lag labels ("Atualizado há 2 h", and the hour estimates in the design sy
 | --- | --- | --- | --- |
 | InfoDengue | Yes. Public JSON/CSV, no key. Worker implemented. | Municipality × epidemiological week. Not district. | Usable. Revised nowcast. |
 | Open-Meteo | Yes. Public JSON, no key on the free tier. City reference and per-district workers. | Forecast and air-quality grid cell at each district point-on-surface. Not a station observation. | Free tier is non-commercial. CC BY 4.0. |
-| INMET | Partial. Station catalog is anonymous. Observations were not reliably downloadable. | Automatic stations (points). Two operating stations in the capital. | Do not build the worker until a tokened pull succeeds. |
+| INMET | Public warnings JSON works without a token (checked 2026-12-01). Station observations still do not. INMET confirmed there is no project token; BDMEP is a manual email request. | Warnings that name municipality 3550308. Not a station series. | Warnings are ingested. Observations stay out. |
 | CETESB QUALAR | No anonymous API. Login-gated web app and CSV export. | Air-quality stations (points), hourly. | **Not programmatically accessible** without an account and an unofficial client. |
 | INPE BDQueimadas | Yes. HTTPS CSV tree, no key. | Point hotspots. 10-minute files have no municipality column. | Usable. Spatial join required. Not a stable REST contract. |
-| CEMADEN | No anonymous API verified. Download page is an HTML form. | Gauges and alerts, not districts. | **Not programmatically accessible** for anonymous ingestion. |
+| CEMADEN | PED (`sws.cemaden.gov.br`) requires a `token` header. Checked 2026-12-01: a call without it returns a token error. | Gauges and alerts, not districts. | **Off.** `ECOGUARD_CEMADEN_ALERTS_ENABLED=false`. |
 | DataSUS SIH | File-based (DBC on the DATASUS file server). Live fetch **not confirmed** (timeout). OpenDataSUS CKAN API was not available. | Hospital admission, municipality of residence, month. Not district. | Programmatic in principle, unconfirmed live, not a JSON API. |
 | IBGE Censo 2022 / SIDRA | Yes for published aggregates. SIDRA HTTP API answered. District universe CSVs are the district grain. | Municipality on SIDRA N6. The 96 PMSP districts come from the official “Agregados por distrito” zips, name-matched to GeoSampa. | Income is not in that release. Density and sewer network are. |
 | IBGE malhas | Municipal mesh API exists in the official docs. Census-tract and IBGE-district meshes are GeoFTP files (GeoPackage HEAD returned 200). | Not the PMSP district layer. | Do not use IBGE district meshes as the choropleth. |
@@ -101,7 +101,11 @@ The score job does not repeat the city cell. `open-meteo-districts` requests eac
 
 BDMEP (`https://bdmep.inmet.gov.br/`) is an email-and-queue CSV workflow, not an API.
 
-**Flag:** anonymous observation download is not reliable enough to implement. Next step is a token from INMET and one successful hourly pull for A701 and A771. Until then, heat and rain observations are missing and Open-Meteo remains forecast-only.
+**Official position, confirmed by INMET:** there is no dedicated API token for this project. The data is public on https://portal.inmet.gov.br/ (Serviços > Dados Meteorológicos). Historical series go through BDMEP (https://bdmep.inmet.gov.br/), which is an email-confirmed manual request, not an API. Formal cooperation is only through an ACT.
+
+**What this repository uses:** the public warnings feed `GET https://apiprevmet3.inmet.gov.br/avisos/ativos`, which returned HTTP 200 JSON on 2026-12-01 with no token. The worker keeps warnings whose municipality list or `geocodes` include IBGE `3550308`. If that call fails, the backfill continues and the alerts screen marks INMET unavailable instead of inventing a warning.
+
+**What it does not use:** hourly station observations. Those calls were unreliable without a token (204 or a dropped connection on the checks above). Heat and rain in the score stay on the Open-Meteo forecast.
 
 ## CETESB QUALAR
 
@@ -141,7 +145,7 @@ A third-party description of a JSON API under `terrabrasilis.dpi.inpe.br/queimad
 | --- | --- |
 | What | Cumulative confirmed dengue and incidence by administrative district. Section 4, Quadro 10. |
 | Access | PDF bulletins published by the São Paulo municipal health secretariat. |
-| Licence | use with source citation; licence not verified |
+| Licence | Cite COVISA / Secretaria Municipal da Saúde de São Paulo. No OSI licence is published on the bulletin. |
 | Score | Four-week incidence from the edition valid on the score date. InfoDengue remains ingested and is not the district score. |
 
 ## CEMADEN
@@ -150,12 +154,12 @@ A third-party description of a JSON API under `terrabrasilis.dpi.inpe.br/queimad
 | --- | --- |
 | What | Rain gauges and early warnings for floods and landslides. |
 | Checked | `http://www2.cemaden.gov.br/mapainterativo/download/downpluv.php` returned HTTP 200 and an HTML page titled "Baixar dados". It is a form, not a dataset URL. |
-| Other access | Municipal clients describe `sws.cemaden.gov.br` as a web service that needs a token issued after email registration. That call was not verified, and there is no anonymous key to try. |
+| Other access | `https://sws.cemaden.gov.br/PED/api/ui/swagger.json` (checked 2026-12-01) documents the PED. Every data call requires the header `token`. `GET /PED/rest/pcds/pcds-dados-recentes` without it returned `{"Alerta":"O parâmetro token não pode ser vazio!"}`. |
 | License | Federal disaster-monitoring data. Cite CEMADEN. |
 | Update | Gauges are sub-hourly when the station is up. Alerts are event-driven. |
 | Grain | Gauge or alert polygon/point. Not the 96 districts. |
 
-**Fails closed.** There is no anonymous feed. The alerts page shows a freshness badge and does not invent a hydrological alert. Do not bypass the captcha on the download form.
+**Flag off.** `ECOGUARD_CEMADEN_ALERTS_ENABLED` defaults to false. The collector refuses to call the PED. The alerts screen lists CEMADEN as unavailable and does not invent a hydrological alert. Do not bypass the captcha on the download form. Turn the flag on only after CEMADEN grants a token and a real client is written; the current stub still refuses the call.
 
 ## DataSUS SIH / OpenDataSUS
 

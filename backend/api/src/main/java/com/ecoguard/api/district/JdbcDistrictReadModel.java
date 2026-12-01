@@ -1,6 +1,7 @@
 package com.ecoguard.api.district;
 
 import com.ecoguard.application.DistrictReadModel;
+import com.ecoguard.application.DistrictReadModel.RiskConfigView;
 import com.ecoguard.domain.risk.ScoreRules;
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -57,7 +58,7 @@ public class JdbcDistrictReadModel implements DistrictReadModel {
   public RiskConfigView riskConfig() {
     return jdbc.sql(
             """
-            SELECT weight_environmental, weight_health, weight_social, status
+            SELECT weight_environmental, weight_health, weight_social, status, updated_at
             FROM marts.risk_score_config
             WHERE config_key = 'default'
             """)
@@ -67,7 +68,8 @@ public class JdbcDistrictReadModel implements DistrictReadModel {
                     rs.getBigDecimal("weight_environmental"),
                     rs.getBigDecimal("weight_health"),
                     rs.getBigDecimal("weight_social"),
-                    rs.getString("status")))
+                    rs.getString("status"),
+                    rs.getTimestamp("updated_at").toInstant()))
         .optional()
         .orElseThrow(() -> new IllegalStateException("risk config default row is missing"));
   }

@@ -110,6 +110,20 @@ public final class Records {
       Instant extractedAt,
       String districtCode) {}
 
+  /**
+   * One public alert row. `source` is `inmet` or `cemaden`. Severity is info, moderado, alto, or
+   * critico.
+   */
+  public record PublicAlert(
+      String source,
+      String externalId,
+      String severity,
+      String title,
+      String detail,
+      Instant observedAt,
+      Instant endsAt,
+      Instant extractedAt) {}
+
   public record Extraction(
       String source,
       List<RawRecord> records,
@@ -118,7 +132,8 @@ public final class Records {
       List<District> districts,
       List<DistrictEnvironmentDay> districtEnvironment,
       List<FireDay> fires,
-      List<CensusDistrict> census) {}
+      List<CensusDistrict> census,
+      List<PublicAlert> alerts) {}
 
   public record JobResult(
       String source, UUID runId, int extracted, int rawUpserted, int stagingUpserted) {}

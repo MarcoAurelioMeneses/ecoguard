@@ -64,6 +64,7 @@ public class GeoSampaDistrictCollector implements SourcePort {
         List.copyOf(districts),
         List.of(),
         List.of(),
+        List.of(),
         List.of());
   }
 

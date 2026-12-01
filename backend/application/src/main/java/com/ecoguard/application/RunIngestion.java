@@ -28,6 +28,9 @@ public final class RunIngestion {
     staging += store.upsertDistrictEnvironment(extraction.districtEnvironment());
     staging += store.upsertFires(extraction.fires());
     staging += store.upsertCensus(matchCensus(extraction.census(), store));
+    if ("inmet-alerts".equals(extraction.source())) {
+      staging += store.replacePublicAlerts("inmet", extraction.alerts());
+    }
     int extracted = extraction.records().size() + extraction.districts().size();
     store.recordRun(
         new JobRun(
