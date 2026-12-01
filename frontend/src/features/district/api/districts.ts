@@ -1,5 +1,5 @@
 import { http, type DistrictFeatureWire } from "@/lib/api/client";
-import type { District, DistrictScore, RiskClass } from "../model/district";
+import type { District, DistrictDay, DistrictScore, RiskClass } from "../model/district";
 
 type ScoreWire = NonNullable<DistrictFeatureWire["properties"]["score"]>;
 
@@ -69,9 +69,20 @@ function toDistrict(feature: DistrictFeatureWire): District {
   };
 }
 
-export async function listDistricts(): Promise<District[]> {
-  const collection = await http.listDistricts();
+export async function listDistricts(on?: string | null): Promise<District[]> {
+  const collection = await http.listDistricts(on);
   return collection.features.map(toDistrict);
+}
+
+export async function districtHistory(code: string): Promise<DistrictDay[]> {
+  const rows = await http.districtHistory(code);
+  return rows.map((row) => ({
+    scoreDate: row.scoreDate,
+    environmental: row.environmental ?? null,
+    health: row.health ?? null,
+    social: row.social ?? null,
+    overall: row.overall ?? null,
+  }));
 }
 
 export async function getDistrict(code: string): Promise<District> {

@@ -156,6 +156,7 @@ export interface components {
             dengue?: number | null;
             environmental?: number | null;
             health?: number | null;
+            social?: number | null;
         };
         CityScores: {
             latest?: components["schemas"]["ScoreSnapshot"];

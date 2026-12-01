@@ -27,7 +27,7 @@ class DistrictControllerTest {
 
   @Test
   void listsDistrictsAsGeoJson() throws Exception {
-    when(districts.list())
+    when(districts.list(null))
         .thenReturn(
             List.of(
                 new DistrictReadModel.DistrictView(
@@ -45,6 +45,32 @@ class DistrictControllerTest {
         .andExpect(jsonPath("$.type").value("FeatureCollection"))
         .andExpect(jsonPath("$.features[0].properties.code").value("67"))
         .andExpect(jsonPath("$.features[0].geometry.type").value("Polygon"));
+  }
+
+  @Test
+  void historyPassesTheDistrictCode() throws Exception {
+    when(districts.history("1"))
+        .thenReturn(
+            List.of(
+                new DistrictReadModel.DayScore(
+                    java.time.LocalDate.parse("2026-12-01"),
+                    new BigDecimal("21.48"),
+                    null,
+                    new BigDecimal("28.05"),
+                    null)));
+    mvc.perform(get("/districts/1/history"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].scoreDate").value("2026-12-01"))
+        .andExpect(jsonPath("$[0].environmental").value(21.48))
+        .andExpect(jsonPath("$[0].social").value(28.05));
+  }
+
+  @Test
+  void datedListIsForwarded() throws Exception {
+    when(districts.list(java.time.LocalDate.parse("2026-11-15"))).thenReturn(List.of());
+    mvc.perform(get("/districts").param("on", "2026-11-15"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.features").isEmpty());
   }
 
   @Test

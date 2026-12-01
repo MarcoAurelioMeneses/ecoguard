@@ -12,10 +12,14 @@ export function contentSecurityPolicy(input: CspInput): string {
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
     : `script-src 'self' 'nonce-${input.nonce}' 'strict-dynamic'`;
   const style = input.dev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${input.nonce}'`;
+  // MapLibre positions the hover popup and the zoom control with element styles.
+  // Stylesheets stay on the nonce. Only the style attribute is relaxed.
+  const styleAttr = "style-src-attr 'unsafe-inline'";
   return [
     "default-src 'self'",
     "img-src 'self' data: blob:",
     style,
+    styleAttr,
     "font-src 'self'",
     script,
     "worker-src 'self' blob:",

@@ -1,4 +1,4 @@
-function formatWhen(value: string): string {
+export function formatFreshness(value: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split("-");
     return `${day}/${month}/${year}`;
@@ -17,7 +17,7 @@ function formatWhen(value: string): string {
 export function Freshness({ source, updatedAt }: { source: string; updatedAt: string | null | undefined }) {
   return (
     <p className="freshness">
-      Fonte {source}. Atualizado em {updatedAt ? formatWhen(updatedAt) : "sem data"}.
+      Fonte {source}. Atualizado em {updatedAt ? formatFreshness(updatedAt) : "sem data"}.
     </p>
   );
 }

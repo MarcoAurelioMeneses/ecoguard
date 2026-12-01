@@ -31,8 +31,22 @@ export function DistrictTable({ districts }: { districts: District[] }) {
               <Freshness source={district.source} updatedAt={district.sourceUpdatedAt} />
             </td>
             <td>
-              <RiskMark level={district.score?.overallClass ?? "nodata"} />{" "}
-              <span className="num">{district.score?.overall?.toFixed(1) ?? "—"}</span>
+              <p>
+                <RiskMark level={district.score?.environmentalClass ?? "nodata"} /> Ambiental{" "}
+                <span className="num">{district.score?.environmental?.toFixed(1) ?? "—"}</span>
+              </p>
+              <p>
+                <RiskMark level={district.score?.healthClass ?? "nodata"} /> Saúde{" "}
+                <span className="num">{district.score?.health?.toFixed(1) ?? "—"}</span>
+              </p>
+              <p>
+                <RiskMark level={district.score?.socialClass ?? "nodata"} /> Social{" "}
+                <span className="num">{district.score?.social?.toFixed(1) ?? "—"}</span>
+              </p>
+              <p>
+                <RiskMark level={district.score?.overallClass ?? "nodata"} /> Geral{" "}
+                <span className="num">{district.score?.overall?.toFixed(1) ?? "—"}</span>
+              </p>
               {district.score ? (
                 <Freshness source={scoreSources.overall} updatedAt={district.score.scoreDate} />
               ) : (

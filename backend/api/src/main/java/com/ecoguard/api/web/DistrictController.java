@@ -6,10 +6,13 @@ import com.ecoguard.application.DistrictReadModel.RiskConfigView;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -24,9 +27,16 @@ public class DistrictController {
   }
 
   @GetMapping("/districts")
-  public FeatureCollection list() {
+  public FeatureCollection list(
+      @RequestParam(name = "on", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate on) {
     return new FeatureCollection(
-        "FeatureCollection", districts.list().stream().map(this::feature).toList());
+        "FeatureCollection", districts.list(on).stream().map(this::feature).toList());
+  }
+
+  @GetMapping("/districts/{code}/history")
+  public List<DistrictReadModel.DayScore> history(@PathVariable String code) {
+    return districts.history(code);
   }
 
   @GetMapping("/districts/{code}")

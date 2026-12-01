@@ -18,6 +18,7 @@ export async function loadCityScores(): Promise<CityScores> {
       dengue: point.dengue ?? null,
       environmental: point.environmental ?? null,
       health: point.health ?? null,
+      social: point.social ?? null,
     })),
   };
 }

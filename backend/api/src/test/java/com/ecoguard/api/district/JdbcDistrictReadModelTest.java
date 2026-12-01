@@ -3,6 +3,7 @@ package com.ecoguard.api.district;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ecoguard.application.DistrictReadModel.CityScores;
@@ -69,6 +70,28 @@ class JdbcDistrictReadModelTest {
     assertEquals("city mean of district scores", city.latest().grainNote());
     assertTrue(city.series().stream().allMatch(point -> !point.scoreDate().isAfter(today)));
     assertEquals(1, city.series().size());
+    assertEquals(0, new java.math.BigDecimal("60.00").compareTo(city.series().get(0).social()));
+
+    DistrictView latestAlpha =
+        model.list(null).stream()
+            .filter(view -> view.code().equals("01"))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(today, latestAlpha.score().scoreDate());
+    assertEquals(1, model.history("01").size());
+    assertEquals(today, model.history("01").get(0).scoreDate());
+    DistrictView tomorrow =
+        model.list(today.plusDays(1)).stream()
+            .filter(view -> view.code().equals("01"))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(today.plusDays(1), tomorrow.score().scoreDate());
+    DistrictView untouched =
+        model.list(today.plusDays(1)).stream()
+            .filter(view -> view.code().equals("02"))
+            .findFirst()
+            .orElseThrow();
+    assertNull(untouched.score());
 
     Integer coverageColumns =
         jdbc.queryForObject(

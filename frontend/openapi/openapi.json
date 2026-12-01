@@ -23,6 +23,22 @@
         }
       }
     },
+    "/districts/{code}/history": {
+      "get": {
+        "operationId": "districtHistory",
+        "parameters": [{ "name": "code", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Daily pillar scores for one district",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/DayScore" } }
+              }
+            }
+          }
+        }
+      }
+    },
     "/districts/{code}": {
       "get": {
         "operationId": "getDistrict",
@@ -128,6 +144,17 @@
           "grainNote": { "type": "string", "nullable": true }
         }
       },
+      "DayScore": {
+        "type": "object",
+        "required": ["scoreDate"],
+        "properties": {
+          "scoreDate": { "type": "string", "format": "date" },
+          "environmental": { "type": "number", "nullable": true },
+          "health": { "type": "number", "nullable": true },
+          "social": { "type": "number", "nullable": true },
+          "overall": { "type": "number", "nullable": true }
+        }
+      },
       "SeriesPoint": {
         "type": "object",
         "required": ["scoreDate"],
@@ -137,7 +164,8 @@
           "rain": { "type": "number", "nullable": true },
           "dengue": { "type": "number", "nullable": true },
           "environmental": { "type": "number", "nullable": true },
-          "health": { "type": "number", "nullable": true }
+          "health": { "type": "number", "nullable": true },
+          "social": { "type": "number", "nullable": true }
         }
       },
       "CityScores": {

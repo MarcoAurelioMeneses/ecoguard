@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class JdbcDistrictReadModel implements DistrictReadModel {
-  private static final String SELECT =
+  private static final String COLUMNS =
       """
       SELECT d.district_code, d.name, d.abbreviation, d.subprefecture_id, d.area_km2,
              ST_AsGeoJSON(d.geom) AS geojson, d.source, d.source_updated_at,
@@ -24,16 +25,35 @@ public class JdbcDistrictReadModel implements DistrictReadModel {
              s.environmental_coverage, s.health_coverage, s.social_coverage,
              s.environmental_complete, s.health_complete, s.social_complete, s.grain_note
       FROM marts.districts d
-      LEFT JOIN LATERAL (
-        SELECT *
-        FROM marts.district_risk_scores
-        WHERE district_code = d.district_code
-          AND config_key = 'default'
-          AND score_date <= CURRENT_DATE
-        ORDER BY score_date DESC
-        LIMIT 1
-      ) s ON true
       """;
+
+  /** Latest score on or before today. */
+  private static final String SELECT =
+      COLUMNS
+          + """
+          LEFT JOIN LATERAL (
+            SELECT *
+            FROM marts.district_risk_scores
+            WHERE district_code = d.district_code
+              AND config_key = 'default'
+              AND score_date <= CURRENT_DATE
+            ORDER BY score_date DESC
+            LIMIT 1
+          ) s ON true
+          """;
+
+  /** Score on one calendar day. A district without a row that day stays on the map as nodata. */
+  private static final String SELECT_ON =
+      COLUMNS
+          + """
+          LEFT JOIN LATERAL (
+            SELECT *
+            FROM marts.district_risk_scores
+            WHERE district_code = d.district_code
+              AND config_key = 'default'
+              AND score_date = :on
+          ) s ON true
+          """;
 
   private final JdbcClient jdbc;
 
@@ -42,8 +62,37 @@ public class JdbcDistrictReadModel implements DistrictReadModel {
   }
 
   @Override
-  public List<DistrictView> list() {
-    return jdbc.sql(SELECT + " ORDER BY d.name").query(JdbcDistrictReadModel::map).list();
+  public List<DistrictView> list(LocalDate on) {
+    if (on == null) {
+      return jdbc.sql(SELECT + " ORDER BY d.name").query(JdbcDistrictReadModel::map).list();
+    }
+    return jdbc.sql(SELECT_ON + " ORDER BY d.name")
+        .param("on", Date.valueOf(on))
+        .query(JdbcDistrictReadModel::map)
+        .list();
+  }
+
+  @Override
+  public List<DayScore> history(String code) {
+    return jdbc.sql(
+            """
+            SELECT score_date, environmental_score, health_score, social_score, overall_score
+            FROM marts.district_risk_scores
+            WHERE district_code = :code
+              AND config_key = 'default'
+              AND score_date <= CURRENT_DATE
+            ORDER BY score_date
+            """)
+        .param("code", code)
+        .query(
+            (rs, row) ->
+                new DayScore(
+                    rs.getDate("score_date").toLocalDate(),
+                    rs.getBigDecimal("environmental_score"),
+                    rs.getBigDecimal("health_score"),
+                    rs.getBigDecimal("social_score"),
+                    rs.getBigDecimal("overall_score")))
+        .list();
   }
 
   @Override
@@ -84,7 +133,8 @@ public class JdbcDistrictReadModel implements DistrictReadModel {
                        round(avg(rain_score), 2) AS rain_score,
                        round(avg(dengue_score), 2) AS dengue_score,
                        round(avg(environmental_score), 2) AS environmental_score,
-                       round(avg(health_score), 2) AS health_score
+                       round(avg(health_score), 2) AS health_score,
+                       round(avg(social_score), 2) AS social_score
                 FROM marts.district_risk_scores
                 WHERE config_key = 'default'
                   AND score_date <= CURRENT_DATE
@@ -99,7 +149,8 @@ public class JdbcDistrictReadModel implements DistrictReadModel {
                         rs.getBigDecimal("rain_score"),
                         rs.getBigDecimal("dengue_score"),
                         rs.getBigDecimal("environmental_score"),
-                        rs.getBigDecimal("health_score")))
+                        rs.getBigDecimal("health_score"),
+                        rs.getBigDecimal("social_score")))
             .list();
     ScoreSnapshot latest =
         jdbc
