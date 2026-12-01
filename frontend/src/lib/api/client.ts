@@ -24,8 +24,19 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export const http = {
-  listDistricts: () => getJson<Listed>("/districts"),
+  listDistricts: (on?: string | null) =>
+    getJson<Listed>(on ? `/districts?on=${encodeURIComponent(on)}` : "/districts"),
   getDistrict: (code: string) => getJson<OneDistrict>(`/districts/${encodeURIComponent(code)}`),
+  districtHistory: (code: string) =>
+    getJson<
+      {
+        scoreDate: string;
+        environmental?: number | null;
+        health?: number | null;
+        social?: number | null;
+        overall?: number | null;
+      }[]
+    >(`/districts/${encodeURIComponent(code)}/history`),
   riskConfig: () => getJson<Configured>("/risk-config"),
   scoreSummary: () => getJson<Summary>("/scores/summary"),
   askAnalyst: async (question: string): Promise<AnalystAnswerDto> => {

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { ScoreChart } from "@/components/ui/score-chart";
 import { Freshness } from "@/components/ui/freshness";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { RiskMark } from "@/components/ui/risk-mark";
 import { districtCsv } from "../model/district-csv";
 import { scoreSources } from "../model/score-sources";
-import type { District } from "../model/district";
+import type { District, DistrictDay, DistrictScore, RiskClass } from "../model/district";
+import { useDistrictHistory } from "../hooks/use-district-history";
 import { useDistrict } from "../hooks/use-district";
 
 function downloadCsv(district: District) {
@@ -27,8 +29,102 @@ function coverage(value: number | null | undefined): string {
   return value == null ? "—" : `${Math.round(value * 100)}%`;
 }
 
+function Pillar({
+  title,
+  value,
+  level,
+  note,
+  source,
+  updatedAt,
+}: {
+  title: string;
+  value: number | null;
+  level: RiskClass;
+  note: string;
+  source: string;
+  updatedAt: string;
+}) {
+  return (
+    <article className="kpi">
+      <h3>{title}</h3>
+      <p className="num kpi-value">{formatScore(value)}</p>
+      <RiskMark level={value == null ? "nodata" : level} />
+      <p className="meta">{value == null ? "Sem dado neste pilar." : note}</p>
+      <Freshness source={source} updatedAt={updatedAt} />
+    </article>
+  );
+}
+
+export function DistrictBody({
+  district,
+  history,
+}: {
+  district: District;
+  history: DistrictDay[] | null | "error";
+}) {
+  const score: DistrictScore | null = district.score;
+  return (
+    <article className="stack">
+      <h2>{district.name}</h2>
+      <p className="num">Código {district.code}</p>
+      <p className="num">Área {district.areaKm2 ?? "desconhecida"} km²</p>
+      <Freshness source={district.source} updatedAt={district.sourceUpdatedAt} />
+      {score == null ? (
+        <p className="meta">As notas deste distrito ainda não foram calculadas.</p>
+      ) : (
+        <div className="kpi-row">
+          <Pillar
+            title="Geral"
+            value={score.overall}
+            level={score.overallClass}
+            note="Publicada quando cada pilar chega a 50% de cobertura."
+            source={scoreSources.overall}
+            updatedAt={score.scoreDate}
+          />
+          <Pillar
+            title="Ambiental"
+            value={score.environmental}
+            level={score.environmentalClass}
+            note={`Cobertura ${coverage(score.environmentalCoverage)}.`}
+            source={scoreSources.environmental}
+            updatedAt={score.scoreDate}
+          />
+          <Pillar
+            title="Saúde"
+            value={score.health}
+            level={score.healthClass}
+            note={`Cobertura ${coverage(score.healthCoverage)}. Dengue municipal.`}
+            source={scoreSources.health}
+            updatedAt={score.scoreDate}
+          />
+          <Pillar
+            title="Social"
+            value={score.social}
+            level={score.socialClass}
+            note={`Cobertura ${coverage(score.socialCoverage)}.`}
+            source={scoreSources.social}
+            updatedAt={score.scoreDate}
+          />
+        </div>
+      )}
+      {history === "error" ? (
+        <p className="meta">O histórico não carregou. As notas do dia continuam acima.</p>
+      ) : history == null ? (
+        <LoadingState label="Carregando o histórico…" />
+      ) : (
+        <ScoreChart title="Histórico do distrito" points={history} updatedAt={score?.scoreDate ?? null} />
+      )}
+      <button type="button" className="control" onClick={() => downloadCsv(district)}>
+        Exportar CSV
+      </button>
+      <Link href="/map">Voltar ao mapa</Link>
+    </article>
+  );
+}
+
 export function DistrictDetail({ code }: { code: string }) {
   const state = useDistrict(code);
+  const history = useDistrictHistory(code);
 
   if (state.status === "loading") {
     return <LoadingState label="Carregando o distrito…" />;
@@ -44,47 +140,5 @@ export function DistrictDetail({ code }: { code: string }) {
   if (state.status === "error") {
     return <ErrorState message={state.message} />;
   }
-  return (
-    <article className="stack">
-      <h2>{state.data.name}</h2>
-      <p className="num">Código {state.data.code}</p>
-      <RiskMark level={state.data.score?.overallClass ?? "nodata"} />
-      <p className="num">Área {state.data.areaKm2 ?? "desconhecida"} km²</p>
-      <Freshness source={state.data.source} updatedAt={state.data.sourceUpdatedAt} />
-      {state.data.score?.overall == null ? (
-        <p className="meta">As notas deste distrito ainda não foram calculadas.</p>
-      ) : (
-        <div className="kpi-row">
-          <article className="kpi">
-            <h3>Geral</h3>
-            <p className="num kpi-value">{formatScore(state.data.score.overall)}</p>
-            <p className="meta">Publicada quando cada pilar chega a 50% de cobertura</p>
-            <Freshness source={scoreSources.overall} updatedAt={state.data.score.scoreDate} />
-          </article>
-          <article className="kpi">
-            <h3>Ambiental</h3>
-            <p className="num kpi-value">{formatScore(state.data.score.environmental)}</p>
-            <p className="meta">Cobertura {coverage(state.data.score.environmentalCoverage)}</p>
-            <Freshness source={scoreSources.environmental} updatedAt={state.data.score.scoreDate} />
-          </article>
-          <article className="kpi">
-            <h3>Saúde</h3>
-            <p className="num kpi-value">{formatScore(state.data.score.health)}</p>
-            <p className="meta">Cobertura {coverage(state.data.score.healthCoverage)}. Dengue municipal.</p>
-            <Freshness source={scoreSources.health} updatedAt={state.data.score.scoreDate} />
-          </article>
-          <article className="kpi">
-            <h3>Social</h3>
-            <p className="num kpi-value">{formatScore(state.data.score.social)}</p>
-            <p className="meta">Cobertura {coverage(state.data.score.socialCoverage)}</p>
-            <Freshness source={scoreSources.social} updatedAt={state.data.score.scoreDate} />
-          </article>
-        </div>
-      )}
-      <button type="button" className="control" onClick={() => downloadCsv(state.data)}>
-        Exportar CSV
-      </button>
-      <Link href="/map">Voltar ao mapa</Link>
-    </article>
-  );
+  return <DistrictBody district={state.data} history={history} />;
 }

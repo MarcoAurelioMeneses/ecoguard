@@ -1,9 +1,9 @@
 "use client";
 
-import { Freshness } from "@/components/ui/freshness";
+import { formatFreshness, Freshness } from "@/components/ui/freshness";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { useAlerts } from "../hooks/use-alerts";
-import { severityLabel, type AlertFeed } from "../model/alert";
+import { publicDetail, severityLabel, sourceStatusNote, type AlertFeed } from "../model/alert";
 
 export function AlertFeedView({ feed }: { feed: AlertFeed }) {
   return (
@@ -15,8 +15,8 @@ export function AlertFeedView({ feed }: { feed: AlertFeed }) {
             <p>
               <strong>{source.label}</strong> {source.status === "available" ? "disponível" : "indisponível"}
             </p>
-            <Freshness source={source.label} updatedAt={source.updatedAt} />
-            <p className="meta">{source.detail}</p>
+            {source.updatedAt ? <Freshness source={source.label} updatedAt={source.updatedAt} /> : null}
+            <p className="meta">{sourceStatusNote(source)}</p>
           </li>
         ))}
       </ul>
@@ -24,7 +24,7 @@ export function AlertFeedView({ feed }: { feed: AlertFeed }) {
       {feed.items.length === 0 ? (
         <EmptyState
           title="Nenhum alerta ativo"
-          detail="INMET e INPE podem estar disponíveis e mesmo assim não ter evento no município. CEMADEN permanece indisponível sem token."
+          detail="INMET e INPE podem estar disponíveis e mesmo assim não ter evento no município."
         />
       ) : (
         <ul className="source-list">
@@ -38,10 +38,11 @@ export function AlertFeedView({ feed }: { feed: AlertFeed }) {
               </p>
               <p className="meta">
                 Fonte {item.source.toUpperCase()}
-                {item.districtName ? ` · ${item.districtName}` : ""}. Observado em {item.observedAt}.
+                {item.districtName ? ` · ${item.districtName}` : ""}. Observado em{" "}
+                {formatFreshness(item.observedAt)}.
               </p>
               <Freshness source={item.source.toUpperCase()} updatedAt={item.updatedAt ?? item.observedAt} />
-              <p>{item.detail}</p>
+              {publicDetail(item.detail) ? <p>{publicDetail(item.detail)}</p> : null}
             </li>
           ))}
         </ul>

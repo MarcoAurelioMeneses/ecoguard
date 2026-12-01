@@ -29,6 +29,15 @@ export type ScoreSeriesPoint = {
   dengue: number | null;
   environmental: number | null;
   health: number | null;
+  social: number | null;
+};
+
+export type DistrictDay = {
+  scoreDate: string;
+  environmental: number | null;
+  health: number | null;
+  social: number | null;
+  overall: number | null;
 };
 
 export type District = {

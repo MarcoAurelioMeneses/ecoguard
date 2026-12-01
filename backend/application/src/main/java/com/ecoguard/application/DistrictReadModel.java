@@ -8,9 +8,11 @@ import java.util.Optional;
 
 /** Read port for district geography and scores. JDBC stays in the API adapter. */
 public interface DistrictReadModel {
-  List<DistrictView> list();
+  List<DistrictView> list(LocalDate on);
 
   Optional<DistrictView> find(String code);
+
+  List<DayScore> history(String code);
 
   RiskConfigView riskConfig();
 
@@ -54,7 +56,15 @@ public interface DistrictReadModel {
       BigDecimal rain,
       BigDecimal dengue,
       BigDecimal environmental,
-      BigDecimal health) {}
+      BigDecimal health,
+      BigDecimal social) {}
+
+  record DayScore(
+      LocalDate scoreDate,
+      BigDecimal environmental,
+      BigDecimal health,
+      BigDecimal social,
+      BigDecimal overall) {}
 
   record CityScores(ScoreSnapshot latest, List<SeriesPoint> series) {}
 

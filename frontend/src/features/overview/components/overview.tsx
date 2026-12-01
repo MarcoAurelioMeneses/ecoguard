@@ -9,7 +9,7 @@ import { DistrictTable } from "@/features/district/components/district-table";
 import { useDistricts } from "@/features/district/hooks/use-districts";
 import { scoreSources } from "@/features/district/model/score-sources";
 import type { DistrictScore } from "@/features/district/model/district";
-import { ScoreChart } from "./score-chart";
+import { ScoreChart } from "@/components/ui/score-chart";
 import { useCityScores } from "../hooks/use-city-scores";
 
 function formatScore(value: number | null | undefined): string {
@@ -112,9 +112,9 @@ export function Overview() {
             <DistrictTable districts={state.data} />
           ) : (
             <ScoreChart
-              districtCount={state.data.length}
+              title={`Média diária dos ${state.data.length} distritos.`}
+              points={city.status === "ready" ? city.data.series : []}
               updatedAt={scoreDate}
-              days={city.status === "ready" ? city.data.series.length : 0}
             />
           )}
         </>

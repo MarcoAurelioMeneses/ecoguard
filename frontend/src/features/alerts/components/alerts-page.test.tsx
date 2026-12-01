@@ -33,9 +33,13 @@ describe("AlertFeedView", () => {
     );
     expect(screen.getByText("CEMADEN")).toBeInTheDocument();
     expect(screen.getByText("indisponível")).toBeInTheDocument();
+    expect(screen.getByText(/não está ligado nesta versão/)).toBeInTheDocument();
+    expect(screen.queryByText(/PED exige token/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ECOGUARD_/)).not.toBeInTheDocument();
     expect(screen.getByText("Chuvas Intensas")).toBeInTheDocument();
     expect(screen.getByText("Alto")).toBeInTheDocument();
-    expect(screen.getByText(/2026-12-01T12:16:00Z/)).toBeInTheDocument();
+    expect(screen.queryByText(/2026-12-01T12:16:00Z/)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Fonte INMET/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Município 3550308")).toBeInTheDocument();
   });
 });

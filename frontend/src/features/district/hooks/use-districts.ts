@@ -5,39 +5,56 @@ import { messageFrom, type LoadState } from "@/lib/load-state";
 import { listDistricts } from "../api/districts";
 import type { District } from "../model/district";
 
-export function useDistricts() {
+function settle(districts: District[]): LoadState<District[]> {
+  return districts.length === 0 ? { status: "empty" } : { status: "ready", data: districts };
+}
+
+export function useDistricts(on?: string | null) {
+  const date = on ?? null;
+  const [query, setQuery] = useState(date);
   const [state, setState] = useState<LoadState<District[]>>({ status: "loading" });
+  const [shown, setShown] = useState<District[] | null>(null);
+
+  if (query !== date) {
+    setQuery(date);
+    setState({ status: "loading" });
+  }
+
+  const apply = useCallback((districts: District[]) => {
+    const next = settle(districts);
+    setState(next);
+    setShown(next.status === "ready" ? next.data : null);
+  }, []);
 
   const load = useCallback(() => {
     setState({ status: "loading" });
-    listDistricts()
-      .then((districts) => {
-        setState(districts.length === 0 ? { status: "empty" } : { status: "ready", data: districts });
-      })
+    listDistricts(date)
+      .then(apply)
       .catch((error: unknown) => {
         setState({ status: "error", message: messageFrom(error, "Não foi possível carregar os distritos") });
       });
-  }, []);
+  }, [apply, date]);
 
   useEffect(() => {
     let live = true;
-    listDistricts()
+    listDistricts(date)
       .then((districts) => {
-        if (!live) {
-          return;
+        if (live) {
+          apply(districts);
         }
-        setState(districts.length === 0 ? { status: "empty" } : { status: "ready", data: districts });
       })
       .catch((error: unknown) => {
-        if (!live) {
-          return;
+        if (live) {
+          setState({
+            status: "error",
+            message: messageFrom(error, "Não foi possível carregar os distritos"),
+          });
         }
-        setState({ status: "error", message: messageFrom(error, "Não foi possível carregar os distritos") });
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [apply, date]);
 
-  return { state, reload: load };
+  return { state, shown, reload: load };
 }

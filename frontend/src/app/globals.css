@@ -376,11 +376,73 @@ textarea {
   inset: 0;
 }
 
-.empty-chart {
+.score-chart {
   display: block;
   width: 100%;
-  height: 120px;
+  height: 180px;
   color: var(--muted);
+}
+
+.map-legend,
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-legend li,
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+}
+
+.legend-swatch.baixo {
+  background: var(--baixo);
+}
+.legend-swatch.moderado {
+  background: var(--moderado);
+}
+.legend-swatch.alto {
+  background: var(--alto);
+}
+.legend-swatch.critico {
+  background: var(--critico);
+}
+.legend-swatch.nodata {
+  background: var(--nodata);
+  border-style: dashed;
+}
+.legend-swatch.series-environmental {
+  background: var(--accent);
+}
+.legend-swatch.series-health {
+  background: var(--alto);
+}
+.legend-swatch.series-social {
+  background: var(--baixo);
+}
+
+.date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.maplibregl-popup-content {
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-ctl);
 }
 
 .ai-tag {

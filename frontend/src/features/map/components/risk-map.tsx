@@ -1,54 +1,103 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Freshness } from "@/components/ui/freshness";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { scoreSources } from "@/features/district/model/score-sources";
 import { DistrictTable } from "@/features/district/components/district-table";
-import type { District } from "@/features/district/model/district";
+import type { District, RiskClass } from "@/features/district/model/district";
 import { events, track } from "@/lib/analytics/tracker";
-import { mountDistrictMap } from "./mount-map";
+import { layerValue, mountDistrictMap, type DistrictMapHandle, type MapLayer } from "./mount-map";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-const layers = [
+const layers: { id: MapLayer; label: string }[] = [
   { id: "environmental", label: "Ambiental" },
   { id: "health", label: "Saúde" },
   { id: "social", label: "Social" },
   { id: "overall", label: "Geral" },
-] as const;
+];
 
-export function RiskMap({ districts }: { districts: District[] }) {
+const legend: { id: RiskClass; label: string }[] = [
+  { id: "baixo", label: "Baixo" },
+  { id: "moderado", label: "Moderado" },
+  { id: "alto", label: "Alto" },
+  { id: "critico", label: "Crítico" },
+  { id: "nodata", label: "Sem dado" },
+];
+
+function firstLayer(districts: District[]): MapLayer {
+  const order: MapLayer[] = ["overall", "environmental", "social", "health"];
+  return order.find((id) => districts.some((district) => layerValue(district, id) != null)) ?? "overall";
+}
+
+function dateLabel(iso: string): string {
+  const [year, month, day] = iso.split("-");
+  return day && month && year ? `${day}/${month}/${year}` : iso;
+}
+
+export function RiskMap({
+  districts,
+  dates,
+  selectedDate,
+  onDate,
+  refreshing,
+}: {
+  districts: District[];
+  dates: string[];
+  selectedDate: string | null;
+  onDate: (date: string | null) => void;
+  refreshing: boolean;
+}) {
+  const router = useRouter();
   const [table, setTable] = useState(false);
-  const [layer, setLayer] = useState<(typeof layers)[number]["id"]>("overall");
+  const [layer, setLayer] = useState<MapLayer>(() => firstLayer(districts));
   const host = useRef<HTMLDivElement>(null);
-  const scored = districts.some((district) => district.score?.overall != null);
+  const handle = useRef<DistrictMapHandle | null>(null);
+  const latest = useRef({ districts, layer });
+  const hasValue = districts.some((district) => layerValue(district, layer) != null);
   const updatedAt = districts
     .map((district) => district.score?.scoreDate)
     .filter((date): date is string => Boolean(date))
     .sort()
     .at(-1);
+  const layerLabel = layers.find((item) => item.id === layer)?.label ?? "Geral";
 
   useEffect(() => {
     if (table || !host.current) {
       return;
     }
-    let map: { remove: () => void } | undefined;
     let cancelled = false;
-    void mountDistrictMap(host.current, districts, layer).then((created) => {
+    let created: DistrictMapHandle | undefined;
+    void mountDistrictMap(
+      host.current,
+      () => latest.current,
+      (code) => {
+        router.push(`/districts/${encodeURIComponent(code)}`);
+      },
+    ).then((map) => {
       if (cancelled) {
-        created.remove();
+        map.remove();
         return;
       }
-      map = created;
+      created = map;
+      handle.current = map;
+      map.setData();
     });
     return () => {
       cancelled = true;
-      map?.remove();
+      created?.remove();
+      handle.current = null;
     };
-  }, [districts, layer, table]);
+  }, [router, table]);
 
-  function choose(next: (typeof layers)[number]["id"]) {
+  useEffect(() => {
+    latest.current = { districts, layer };
+    handle.current?.setData();
+  }, [districts, layer]);
+
+  function choose(next: MapLayer) {
     setLayer(next);
     track(events.mapLayerViewed, { layer: next });
   }
@@ -69,14 +118,34 @@ export function RiskMap({ districts }: { districts: District[] }) {
             </button>
           ))}
         </div>
+        <label className="date-field">
+          Data
+          <select
+            className="control"
+            value={selectedDate ?? ""}
+            onChange={(event) => onDate(event.target.value || null)}
+          >
+            <option value="">Mais recente</option>
+            {dates.map((date) => (
+              <option key={date} value={date}>
+                {dateLabel(date)}
+              </option>
+            ))}
+          </select>
+        </label>
         <ViewToggle table={table} graphicLabel="Mapa" onChange={setTable} />
       </div>
       <p className="meta">
-        {scored
-          ? "A cor é a classe geral. Cada pilar é publicado a partir de 50% de cobertura, com os pesos dos indicadores presentes renormalizados. A cobertura que falta fica na nota do distrito."
-          : "As notas ainda não foram calculadas. Cada distrito aparece como sem dado, com contorno tracejado para o estado não depender só da cor."}
+        {hasValue
+          ? `Camada ${layerLabel}. Passe o mouse para ver o distrito e a nota. Clique para abrir o detalhe, o histórico e o CSV.`
+          : `A camada ${layerLabel} não tem número nesta data. Os outros pilares continuam no seletor.`}
       </p>
-      {scored ? <Freshness source={scoreSources.overall} updatedAt={updatedAt ?? null} /> : null}
+      {refreshing ? (
+        <p className="meta" role="status">
+          Atualizando a data…
+        </p>
+      ) : null}
+      {hasValue ? <Freshness source={scoreSources[layer]} updatedAt={updatedAt ?? null} /> : null}
       {table ? (
         <DistrictTable districts={districts} />
       ) : (
@@ -85,10 +154,18 @@ export function RiskMap({ districts }: { districts: District[] }) {
             ref={host}
             className="map-canvas"
             role="application"
-            aria-label={scored ? "Distritos de São Paulo por nota" : "Distritos de São Paulo, sem nota"}
+            aria-label={`Distritos de São Paulo, camada ${layerLabel}`}
           />
-          <p className="map-legend">
-            <Link href="/sources">Como as notas serão calculadas</Link>
+          <ul className="map-legend" aria-label="Legenda das classes">
+            {legend.map((item) => (
+              <li key={item.id}>
+                <span className={`legend-swatch ${item.id}`} />
+                {item.label}
+              </li>
+            ))}
+          </ul>
+          <p className="meta">
+            <Link href="/sources">Como as notas são calculadas</Link>
           </p>
         </div>
       )}

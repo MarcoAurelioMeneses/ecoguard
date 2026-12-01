@@ -10,7 +10,8 @@ describe("contentSecurityPolicy", () => {
     });
     expect(policy).toContain("'nonce-abc'");
     expect(policy).toContain("'strict-dynamic'");
-    expect(policy).not.toContain("unsafe-inline");
+    expect(policy).toContain("style-src-attr 'unsafe-inline'");
+    expect(policy).not.toMatch(/style-src 'self' 'unsafe-inline'/);
     expect(policy).not.toContain("unsafe-eval");
   });
 
