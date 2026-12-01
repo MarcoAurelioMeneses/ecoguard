@@ -115,6 +115,7 @@ public class JdbcDistrictReadModel implements DistrictReadModel {
                        round(avg(dengue_score), 2) AS dengue_score,
                        round(avg(environmental_coverage), 3) AS environmental_coverage,
                        round(avg(health_coverage), 3) AS health_coverage,
+                       round(avg(social_coverage), 3) AS social_coverage,
                        COALESCE(bool_and(environmental_complete), false) AS environmental_complete,
                        COALESCE(bool_and(health_complete), false) AS health_complete,
                        COALESCE(bool_and(social_complete), false) AS social_complete
