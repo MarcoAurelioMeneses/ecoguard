@@ -77,7 +77,7 @@ flowchart TB
 
 Ingestion is `RunIngestion`. A `SourcePort` returns domain records. The use case upserts `raw`, `staging`, and `marts.districts`, then writes `ops.job_runs`. Re-runs update the natural key. Use-case tests pass an in-memory store.
 
-The analyst answers `POST /analyst/questions` when `OPENAI_API_KEY` is set and returns 503 otherwise. SQL it is allowed to read is the `agent` schema. That role has no grant on `raw`, `staging`, or base `marts` tables.
+The analyst answers `POST /analyst/questions` when `OPENAI_API_KEY` is set and returns 503 otherwise. It has no free-SQL tool. Its JDBC login is `ecoguard_agent`, which can select `agent` views and is not a member of the table owner.
 
 ## Frontend shape
 
@@ -97,7 +97,7 @@ There is no observability screen. It was not designed.
 
 A screen component renders. Its hook calls that feature's `api` module, which maps DTOs from `src/lib/api`. Shared analytics validates events in memory and sends them to PostHog only when both public env vars are set.
 
-Light-theme accent is `#076E94`. The wordmark uses it at 24px, weight 600. Control borders use `--border-strong`.
+Light-theme accent is `#076E94`. The wordmark is Eco in `--accent` and Guard in `--text`, at 24px, weight 600. Control borders use `--border-strong`.
 
 ## Data flow
 

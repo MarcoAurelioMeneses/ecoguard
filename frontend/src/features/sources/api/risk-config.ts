@@ -8,5 +8,6 @@ export async function loadRiskWeights(): Promise<RiskWeights> {
     health: dto.health,
     social: dto.social,
     status: dto.status,
+    updatedAt: dto.updatedAt ?? null,
   };
 }

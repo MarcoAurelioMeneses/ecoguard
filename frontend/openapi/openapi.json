@@ -27,7 +27,15 @@
       "get": {
         "operationId": "getDistrict",
         "parameters": [{ "name": "code", "in": "path", "required": true, "schema": { "type": "string" } }],
-        "responses": { "200": { "description": "One district" }, "404": { "description": "Missing" } }
+        "responses": {
+          "200": {
+            "description": "One district",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Feature" } }
+            }
+          },
+          "404": { "description": "Missing" }
+        }
       }
     },
     "/risk-config": {
@@ -109,6 +117,7 @@
           "dengue": { "type": "number", "nullable": true },
           "environmentalCoverage": { "type": "number", "nullable": true },
           "healthCoverage": { "type": "number", "nullable": true },
+          "socialCoverage": { "type": "number", "nullable": true },
           "environmentalClass": { "type": "string" },
           "healthClass": { "type": "string" },
           "socialClass": { "type": "string" },
@@ -146,7 +155,8 @@
           "environmental": { "type": "number" },
           "health": { "type": "number" },
           "social": { "type": "number" },
-          "status": { "type": "string" }
+          "status": { "type": "string" },
+          "updatedAt": { "type": "string", "format": "date-time" }
         }
       }
     }

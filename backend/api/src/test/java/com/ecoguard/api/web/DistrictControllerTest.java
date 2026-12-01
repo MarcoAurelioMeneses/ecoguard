@@ -5,8 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.ecoguard.api.district.DistrictReadModel;
 import com.ecoguard.api.security.ApiSecurity;
+import com.ecoguard.application.DistrictReadModel;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -61,7 +61,8 @@ class DistrictControllerTest {
                 new BigDecimal("0.400"),
                 new BigDecimal("0.350"),
                 new BigDecimal("0.250"),
-                "confirmed"));
+                "confirmed",
+                java.time.Instant.parse("2026-11-03T00:00:00Z")));
     mvc.perform(get("/risk-config"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("confirmed"))

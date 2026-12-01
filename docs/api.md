@@ -8,10 +8,12 @@ The running contract is the OpenAPI document springdoc builds from the controlle
 - `GET /` — pointers to those paths
 - `GET /districts` — GeoJSON `FeatureCollection` of `marts.districts`, ordered by name
 - `GET /districts/{code}` — one feature, or 404
-- `GET /risk-config` — confirmed overall weights (`environmental`, `health`, `social`, `status`)
-- `POST /analyst/questions` — body `{ "question": "..." }`, response `{ "answer": "..." }`. Returns 503 until `OPENAI_API_KEY` is set
+- `GET /risk-config` — confirmed overall weights (`environmental`, `health`, `social`, `status`, `updatedAt`)
+- `GET /scores/summary` — city mean of the latest score on or before today, plus the daily series
+- `GET /alerts` — INMET warnings and INPE hotspot counts, plus a status row for CEMADEN
+- `POST /analyst/questions` — body `{ "question": "..." }`, response `{ "answer": "..." }`. Returns 503 until `OPENAI_API_KEY` is set. The web UI calls that 503 degraded mode and does not invent an answer.
 
-Scores and alerts are not served yet. A district feature has geometry and official attributes only. `properties` does not invent a score.
+A district feature includes the latest score when one exists. `properties` does not invent a score.
 
 The web client is generated from the committed snapshot `frontend/openapi/openapi.json`:
 
