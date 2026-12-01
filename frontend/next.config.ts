@@ -10,6 +10,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
+  experimental: {
+    agentUpgrade: "security",
+  },
   images: {
     dangerouslyAllowSVG: true,
     contentDispositionType: "attachment",
